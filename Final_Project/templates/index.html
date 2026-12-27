@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智慧環境 AI 管家</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f6f9; margin: 0; padding: 20px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 720px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); padding: 20px; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 12px; }
+    .env-bar { display: flex; gap: 12px; margin: 15px 0 6px 0; }
+    .env-card { flex: 1; background: #f0f4ff; padding: 12px; border-radius: 8px; text-align: center; }
+    .env-val { font-size: 24px; font-weight: bold; color: #1a56db; }
+    .update-time { text-align: right; font-size: 12px; color: #6b7280; margin-bottom: 12px; }
+    .chat-box { height: 360px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; background: #fafafa; margin-bottom: 12px; }
+    .msg { margin-bottom: 12px; line-height: 1.6; }
+    .user { text-align: right; color: #111; font-weight: bold; }
+    .ai { background: #e8f0fe; padding: 10px 14px; border-radius: 8px; }
+    .tool { font-family: monospace; font-size: 13px; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 6px; margin: 4px 0; }
+    .input-row { display: flex; gap: 8px; }
+    input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; }
+    button { padding: 10px 16px; background: #111; color: white; border: none; border-radius: 6px; cursor: pointer; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; background: #4b5563; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2 style="margin:0;">🤖 智慧環境 AI 管家</h2>
+      <div>
+        <button class="btn-sm" onclick="refreshEnv()">手動更新</button>
+        <a href="/logout"><button class="btn-sm" style="background:#dc2626;">登出</button></a>
+      </div>
+    </div>
+
+    <div class="env-bar">
+      <div class="env-card"><div>室內溫度 (DHT11)</div><div class="env-val" id="temp">-- °C</div></div>
+      <div class="env-card"><div>室內濕度 (DHT11)</div><div class="env-val" id="hum">-- %</div></div>
+    </div>
+    <div class="update-time">每 10 秒自動更新｜最後更新：<span id="updatedAt">--</span></div>
+
+    <div class="chat-box" id="chatBox">
+      <div class="msg ai">你好！你可以直接問我室內溫濕度、比較台南室外天氣，或下達條件指令（例如：「如果室內超過 20 度就嗶兩聲」）。</div>
+    </div>
+
+    <div class="input-row">
+      <input type="text" id="msgInput" placeholder="輸入指令..." onkeydown="if(event.key==='Enter') sendMsg()">
+      <button onclick="sendMsg()" id="sendBtn">送出</button>
+    </div>
+  </div>
+
+  <script>
+    let isFetchingEnv = false;
+
+    function formatReply(text) {
+      return text
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
+        .replace(/^\s*\*\s+/gm, "• ")
+        .replace(/\n/g, "<br>");
+    }
+
+    function updateEnvUI(env) {
+      if (env && env.temperature !== null) {
+        document.getElementById('temp').innerText = env.temperature + ' °C';
+        document.getElementById('hum').innerText = env.humidity + ' %';
+        if (env.updated_at) {
+          document.getElementById('updatedAt').innerText = env.updated_at;
+        }
+      }
+    }
+
+    async function refreshEnv() {
+      if (isFetchingEnv) return;
+      isFetchingEnv = true;
+      try {
+        const res = await fetch('/api/env');
+        if (res.ok) {
+          const data = await res.json();
+          updateEnvUI(data);
+        }
+      } catch (e) {
+        console.error("感測器更新失敗:", e);
+      } finally {
+        isFetchingEnv = false;
+      }
+    }
+
+    async function sendMsg() {
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const box = document.getElementById('chatBox');
+      box.innerHTML += `<div class="msg user">你：${text}</div>`;
+      input.value = '';
+      document.getElementById('sendBtn').disabled = true;
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({message: text})
+        });
+        const data = await res.json();
+
+        if (data.tool_logs && data.tool_logs.length > 0) {
+          data.tool_logs.forEach(log => {
+            box.innerHTML += `<div class="tool">🔧 ${log}</div>`;
+          });
+        }
+        box.innerHTML += `<div class="msg ai"><b>AI：</b>${formatReply(data.reply)}</div>`;
+        updateEnvUI(data.env);
+      } catch (e) {
+        box.innerHTML += `<div class="msg ai">連線失敗：${e}</div>`;
+      }
+      document.getElementById('sendBtn').disabled = false;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    refreshEnv();
+    setInterval(refreshEnv, 10000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登入 - 智慧環境 AI 管家</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f6f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 320px; }
+    h2 { margin-top: 0; text-align: center; }
+    input { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+    button { width: 100%; padding: 10px; background: #111; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; }
+    .err { color: #d93025; font-size: 14px; text-align: center; }
+    .hint { color: #666; font-size: 13px; text-align: center; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>智慧環境 AI 管家</h2>
+    {% if error %}<p class="err">{{ error }}</p>{% endif %}
+    <form method="POST">
+      <input type="text" name="username" placeholder="帳號" required>
+      <input type="password" name="password" placeholder="密碼" required>
+      <button type="submit">登入</button>
+    </form>
+    <p class="hint">預設帳號：admin / 1234</p>
+  </div>
+</body>
+</html>
